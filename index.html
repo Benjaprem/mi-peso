@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mi Peso</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi Peso">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="claude:search" content="Calendario para anotar el peso día por día desde diciembre 2026, ver la evolución en un gráfico y seguir el avance hacia una meta. Tracker de peso pensado para el celular.">
+<style>
+:root{--bg:#f4f4f1;--card:#fcfcfb;--ink:#0b0b0b;--mut:#6b6a66;--line:#e3e2dd;--acc:#2a78d6;--soft:#e4eefb;--onacc:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111110;--card:#1a1a19;--ink:#fff;--mut:#a5a49e;--line:#33332f;--acc:#3987e5;--soft:#17283d}}
+:root[data-theme=dark]{--bg:#111110;--card:#1a1a19;--ink:#fff;--mut:#a5a49e;--line:#33332f;--acc:#3987e5;--soft:#17283d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,sans-serif}
+main{max-width:480px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
+.pri{background:var(--acc);border-color:var(--acc);color:var(--onacc);font-weight:600}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.mut{color:var(--mut);font-size:13px}
+h2{font-size:16px;margin:0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+.big{font-size:46px;font-weight:700;letter-spacing:-1px}
+.bar{height:10px;border-radius:9px;background:var(--soft);overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;background:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;text-align:center}
+.stats b{display:block;font-size:18px}
+#hoy{width:100%;margin-top:12px}
+</style>
+<section class="card">
+  <div class="mut">Peso actual · meta 60 kg</div>
+  <div class="big" id="actual">53,5 kg</div>
+  <div class="bar"><i id="prog" style="width:0"></i></div>
+  <div class="row mut"><span>Inicio 53,5</span><span id="pct">0%</span><span>Meta 60</span></div>
+  <div class="stats">
+    <div><b id="cambio">0,0</b><span class="mut">kg desde el inicio</span></div>
+    <div><b id="falta">6,5</b><span class="mut">kg para la meta</span></div>
+    <div><b id="ritmo">—</b><span class="mut">kg por semana</span></div>
+  </div>
+  <p class="mut" id="eta" style="margin:10px 0 0"></p>
+  <button class="pri" id="hoy">+ Anotar el peso de hoy</button>
+  <p class="mut" id="estado" style="margin:8px 0 0;text-align:center">Cargando tus datos…</p>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px;text-align:center}
+.grid span{font-size:11px;color:var(--mut)}
+.d{padding:4px 0;min-height:48px;border-radius:10px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px}
+.d b{font-size:12.5px;color:var(--ink);min-height:18px}
+.d.tiene{background:var(--soft);border-color:var(--soft)}
+.d.es-hoy{border:2px solid var(--acc)}
+.d:disabled{opacity:.35}
+</style>
+<section class="card">
+  <div class="row"><button id="prev" aria-label="Mes anterior">‹</button><h2 id="mes"></h2><button id="next" aria-label="Mes siguiente">›</button></div>
+  <div class="grid" id="cal"></div>
+</section>
+
+<style>
+.tabs button{padding:5px 10px;font-size:13px}
+.tabs button[aria-pressed=true]{background:var(--soft);border-color:var(--acc)}
+svg{width:100%;height:auto;display:block;touch-action:pan-y}
+svg text{fill:var(--mut);font-size:11px}
+</style>
+<section class="card">
+  <div class="row"><h2>Evolución</h2><div class="tabs row"><button data-r="30" aria-pressed="false">30 días</button><button data-r="0" aria-pressed="true">Todo</button></div></div>
+  <div class="mut" id="punto" style="margin:6px 0">Tocá el gráfico para ver un día.</div>
+  <svg id="graf" viewBox="0 0 340 200" role="img" aria-label="Evolución del peso"></svg>
+</section>
+
+<section class="card">
+  <h2>Historial</h2>
+  <div id="hist"></div>
+</section>
+</main>
+
+<style>
+#fondo{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;justify-content:center}
+#hoja{background:var(--card);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:18px}
+#kg{width:100%;min-width:0;text-align:center;font-size:36px;font-weight:700;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:8px}
+.paso{font-size:20px;white-space:nowrap}
+</style>
+<div id="fondo" hidden>
+  <form id="hoja" novalidate>
+    <div class="row"><h2 id="dia"></h2><button type="button" id="cerrar" aria-label="Cerrar">✕</button></div>
+    <div class="row" style="margin:14px 0"><button type="button" class="paso" data-p="-0.1">−0,1</button><input id="kg" inputmode="decimal" autocomplete="off" aria-label="Peso en kg"><button type="button" class="paso" data-p="0.1">+0,1</button></div>
+    <div class="mut" id="error" style="margin-bottom:8px"></div>
+    <div class="row"><button type="button" id="borrar">Borrar</button><button class="pri" style="flex:1">Guardar</button></div>
+  </form>
+</div>
+
+<script>
+const INICIO=53.5, META=60, D0='2026-12-23', MIN='2026-12-01', MAX='2027-12-31', KEY='mipeso-v1';
+const $=id=>document.getElementById(id);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fecha=s=>{const [a,m,d]=s.split('-').map(Number);return new Date(a,m-1,d,12)};
+const n=v=>v.toFixed(1).replace('.',',');
+const signo=v=>(v>0.049?'+':'')+n(Math.abs(v)<0.05?0:v);
+const corta=s=>fecha(s).toLocaleDateString('es-AR',{day:'numeric',month:'short'});
+const HOY=iso(new Date());
+
+let local={}; try{local=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+let datos=local.datos||{}, pend=local.pend||{}, col=null;
+const guardarLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify({datos,pend}))}catch(e){}};
+const todos=()=>({[D0]:INICIO,...datos});
+const lista=()=>Object.entries(todos()).sort((a,b)=>a[0]<b[0]?-1:1);
+
+let vista=fecha(HOY<MIN?MIN:HOY>MAX?MAX:HOY), rango=0, abierto=null;
+
+function render(){
+  const l=lista(), ult=l[l.length-1][1], cambio=ult-INICIO, pct=Math.max(0,Math.min(100,cambio/(META-INICIO)*100));
+  $('actual').textContent=n(ult)+' kg';
+  $('prog').style.width=pct+'%'; $('pct').textContent=Math.round(pct)+'%';
+  $('cambio').textContent=signo(cambio);
+  $('falta').textContent=n(Math.max(0,META-ult));
+  // ritmo: tendencia lineal de los últimos 28 días
+  const t=s=>fecha(s)/864e5, fin=t(l[l.length-1][0]), r=l.filter(e=>fin-t(e[0])<=28);
+  let ritmo=null;
+  if(r.length>2 && fin-t(r[0][0])>=7){
+    const mx=r.reduce((a,e)=>a+t(e[0]),0)/r.length, my=r.reduce((a,e)=>a+e[1],0)/r.length;
+    ritmo=7*r.reduce((a,e)=>a+(t(e[0])-mx)*(e[1]-my),0)/r.reduce((a,e)=>a+(t(e[0])-mx)**2,0);
+  }
+  $('ritmo').textContent=ritmo===null?'—':signo(ritmo);
+  let msg;
+  if(ult>=META) msg='¡Llegaste a la meta! 🎉';
+  else if(ritmo===null) msg='Anotá al menos 3 días a lo largo de una semana para ver tu ritmo y la fecha estimada.';
+  else if(ritmo<0.05) msg='Con la tendencia actual todavía no hay fecha estimada.';
+  else { const d=fecha(l[l.length-1][0]); d.setDate(d.getDate()+Math.ceil((META-ult)/ritmo*7)); msg='A este ritmo llegás a 60 kg cerca del '+d.toLocaleDateString('es-AR',{day:'numeric',month:'long',year:'numeric'})+'.'; }
+  $('eta').textContent=msg+' Referencia saludable para subir: 0,25 a 0,5 kg por semana.';
+  calendario(); grafico(); historial();
+}
+
+function calendario(){
+  const a=vista.getFullYear(), m=vista.getMonth(), tod=todos();
+  const nombre=vista.toLocaleDateString('es-AR',{month:'long',year:'numeric'});
+  $('mes').textContent=nombre[0].toUpperCase()+nombre.slice(1);
+  $('prev').disabled=a===2026&&m===11; $('next').disabled=a===2027&&m===11;
+  const c=$('cal'); c.textContent='';
+  for(const x of 'LMMJVSD'){const s=document.createElement('span');s.textContent=x;c.append(s)}
+  for(let i=(new Date(a,m,1).getDay()+6)%7;i>0;i--) c.append(document.createElement('span'));
+  for(let d=1;d<=new Date(a,m+1,0).getDate();d++){
+    const k=iso(new Date(a,m,d,12)), b=document.createElement('button'), num=document.createElement('div'), p=document.createElement('b');
+    b.className='d'+(tod[k]!=null?' tiene':'')+(k===HOY?' es-hoy':'');
+    num.textContent=d; p.textContent=tod[k]!=null?n(tod[k]):'';
+    b.disabled=k>HOY; b.append(num,p); b.onclick=()=>abrir(k); c.append(b);
+  }
+}
+
+let pts=[];
+function grafico(){
+  let l=lista();
+  if(rango){const d=fecha(l[l.length-1][0]);d.setDate(d.getDate()-rango+1);l=l.filter(e=>e[0]>=iso(d))}
+  const t=s=>fecha(s)/864e5, x0=t(l[0][0]), x1=Math.max(t(l[l.length-1][0]),x0+7);
+  const v=l.map(e=>e[1]), lo=Math.floor(Math.min(...v,INICIO)-0.5), hi=Math.ceil(Math.max(...v,META)+0.5);
+  const X=s=>34+(t(s)-x0)/(x1-x0)*296, Y=k=>10+(hi-k)/(hi-lo)*165, paso=Math.max(1,Math.round((hi-lo)/5));
+  let h='';
+  for(let k=lo;k<=hi;k+=paso) h+=`<line x1="34" x2="330" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--line)"/><text x="28" y="${Y(k)+4}" text-anchor="end">${k}</text>`;
+  h+=`<line x1="34" x2="330" y1="${Y(META)}" y2="${Y(META)}" stroke="var(--ink)" stroke-dasharray="5 4"/><text x="330" y="${Y(META)-5}" text-anchor="end">Meta 60 kg</text>`;
+  pts=l.map(e=>({k:e[0],v:e[1],x:X(e[0]),y:Y(e[1])}));
+  h+=`<polyline fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round" points="${pts.map(p=>p.x+','+p.y).join(' ')}"/>`;
+  h+=pts.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="4" fill="var(--acc)" stroke="var(--card)" stroke-width="2"/>`).join('');
+  h+=`<text x="34" y="194">${corta(l[0][0])}</text><text x="330" y="194" text-anchor="end">${corta(iso(new Date(x1*864e5)))}</text><circle id="sel" r="7" fill="none" stroke="var(--ink)" visibility="hidden"/>`;
+  $('graf').innerHTML=h;
+}
+function tocar(ev){
+  const r=$('graf').getBoundingClientRect(), x=(ev.clientX-r.left)/r.width*340;
+  const p=pts.reduce((a,b)=>Math.abs(b.x-x)<Math.abs(a.x-x)?b:a);
+  $('punto').textContent=corta(p.k)+': '+n(p.v)+' kg';
+  const s=$('sel');s.setAttribute('cx',p.x);s.setAttribute('cy',p.y);s.setAttribute('visibility','visible');
+}
+$('graf').addEventListener('pointerdown',tocar); $('graf').addEventListener('pointermove',tocar);
+
+function historial(){
+  const l=lista(), h=$('hist'); h.textContent='';
+  for(let i=l.length-1;i>=0;i--){
+    const [k,v]=l[i], b=document.createElement('button');
+    b.className='row'; b.style.cssText='width:100%;margin-top:6px';
+    for(const tx of [corta(k)+' '+k.slice(0,4), n(v)+' kg', i?signo(v-l[i-1][1]):'inicio']){const s=document.createElement('span');s.textContent=tx;b.append(s)}
+    b.onclick=()=>abrir(k); h.append(b);
+  }
+}
+
+function abrir(k){
+  if(k<MIN||k>MAX) return;
+  abierto=k; const tod=todos(), l=lista().filter(e=>e[0]<=k);
+  $('dia').textContent=fecha(k).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});
+  $('kg').value=n(tod[k]??(l.length?l[l.length-1][1]:INICIO));
+  $('borrar').hidden=datos[k]==null; $('error').textContent=''; $('fondo').hidden=false;
+}
+const cerrar=()=>{$('fondo').hidden=true;abierto=null};
+const leer=()=>parseFloat($('kg').value.replace(',','.'));
+
+async function sincronizar(){
+  if(!col) return;
+  try{
+    for(const [k,v] of Object.entries(pend)){
+      if(v===null) await col.doc(k).delete(); else await col.doc(k).set({kg:v});
+      if(pend[k]===v) delete pend[k];
+      guardarLocal();
+    }
+    $('estado').textContent='✓ Guardado en tu cuenta';
+  }catch(e){$('estado').textContent='No se pudo sincronizar. Quedó guardado en este celular.'}
+}
+let cola=Promise.resolve();
+function cambiar(k,v){
+  if(v===null) delete datos[k]; else datos[k]=v;
+  pend[k]=v; guardarLocal(); render(); cola=cola.then(sincronizar);
+}
+
+$('hoja').onsubmit=e=>{e.preventDefault();const v=Math.round(leer()*10)/10;
+  if(!(v>=30&&v<=150)){$('error').textContent='Ingresá un peso válido, por ejemplo 54,2.';return}
+  cambiar(abierto,v);cerrar()};
+$('borrar').onclick=()=>{cambiar(abierto,null);cerrar()};
+$('cerrar').onclick=cerrar;
+$('fondo').onclick=e=>{if(e.target===$('fondo'))cerrar()};
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const v=leer();if(v)$('kg').value=n(v+Number(b.dataset.p))});
+$('hoy').onclick=()=>abrir(HOY);
+$('prev').onclick=()=>{vista=new Date(vista.getFullYear(),vista.getMonth()-1,1,12);calendario()};
+$('next').onclick=()=>{vista=new Date(vista.getFullYear(),vista.getMonth()+1,1,12);calendario()};
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rango=+b.dataset.r;document.querySelectorAll('[data-r]').forEach(o=>o.setAttribute('aria-pressed',o===b));grafico()});
+
+render();
+window.claude?.hot?.snapshot(()=>({abierto,kg:$('kg').value}));
+const arrancar=s=>{if(s&&s.abierto){abrir(s.abierto);$('kg').value=s.kg}};
+window.claude?.hot?.ready?window.claude.hot.ready(arrancar):arrancar(window.claude?.hot?.data);
+
+(async()=>{
+  const soloLocal=()=>$('estado').textContent='Guardando solo en este celular.';
+  const reloj=setTimeout(soloLocal,10000);
+  try{
+    const db=await window.claude?.use('db'), user=await window.claude?.use('user');
+    const id=user&&await user.id();
+    if(!db||!id){clearTimeout(reloj);soloLocal();return}
+    col=db.collection('data/users/'+id);
+    col.onSnapshot(s=>{
+      clearTimeout(reloj);
+      const nube={}; s.docs.forEach(d=>{const v=d.data().kg;if(typeof v==='number')nube[d.id]=v});
+      datos=s.metadata?.fromCache?{...datos,...nube}:nube;
+      for(const [k,v] of Object.entries(pend)){if(v===null)delete datos[k];else datos[k]=v}
+      guardarLocal(); render();
+      $('estado').textContent='✓ Sincronizado con tu cuenta';
+      if(Object.keys(pend).length) cola=cola.then(sincronizar);
+    },()=>{clearTimeout(reloj);soloLocal()});
+  }catch(e){clearTimeout(reloj);soloLocal()}
+})();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
