@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mi Gym</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi Gym">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--bg:#f4f4f1;--card:#fcfcfb;--ink:#0b0b0b;--mut:#6b6a66;--line:#e3e2dd;--acc:#2a78d6;--soft:#e4eefb}
+@media (prefers-color-scheme:dark){:root{--bg:#111110;--card:#1a1a19;--ink:#fff;--mut:#a5a49e;--line:#33332f;--acc:#3987e5;--soft:#17283d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,sans-serif}
+main{max-width:480px;margin:0 auto;padding:12px 12px 90px}
+button,input,select,textarea{font:inherit;color:inherit;font-size:16px}
+button,select{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+input,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;width:100%;min-width:0}
+[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.tabs{margin-bottom:10px}.tabs button{flex:1;font-weight:600}
+.mut{color:var(--mut);font-size:13px}
+h2{font-size:17px;margin:0}
+.set{display:grid;grid-template-columns:24px 1fr 1fr;gap:8px;align-items:center;margin-top:6px;text-align:center}
+.tip{background:var(--soft);border-radius:10px;padding:8px;font-size:13px;margin-top:8px}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:11px}
+#timer{position:fixed;left:12px;right:12px;bottom:16px;max-width:456px;margin:auto;background:var(--acc);color:#fff;border:0;border-radius:14px;padding:14px;font-weight:700}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<div class="row tabs" id="tabs"></div>
+<div class="row tabs"><button data-v="hoy" aria-pressed="true">Entrenar</button><button data-v="prog" aria-pressed="false">Progreso</button></div>
+<div id="vista"></div>
+</main>
+<button id="timer" hidden></button>
+<script>
+const R={
+push:{n:'Push',dia:1,sub:'Lunes · Pecho, hombros y tríceps',cal:'Caminata o bici 5 min, círculos de hombros y 2 series livianas de press de banca.',ex:[
+['banca','Press de banca',4,6,10,120,'Omóplatos juntos, pies firmes. Bajá controlado al pecho, codos a unos 45° del torso.'],
+['inclinado','Press inclinado con mancuernas',3,8,12,90,'Banco a unos 30°. Bajá hasta la altura del pecho sin rebotar.'],
+['militar','Press militar con mancuernas',3,8,10,90,'Sentado, abdomen apretado. Subí sin arquear la espalda baja.'],
+['laterales','Elevaciones laterales',3,12,15,60,'Peso liviano, codos apenas flexionados. Subí hasta los hombros sin balanceo.'],
+['tripolea','Tríceps en polea',3,10,15,60,'Codos pegados al cuerpo. Extendé completo y volvé despacio.'],
+['trimanc','Tríceps con mancuerna',3,10,12,60,'Sobre la cabeza, a dos manos. Codos apuntando al techo.']]},
+pull:{n:'Pull',dia:3,sub:'Miércoles · Espalda y bíceps',cal:'Remo suave 5 min y 2 series livianas de jalón.',ex:[
+['jalon','Jalón al pecho o dominadas asistidas',4,8,10,120,'Llevá los codos hacia abajo, barra a la parte alta del pecho. En dominadas asistidas, menos kilos de ayuda es progreso.'],
+['remobarra','Remo con barra o en máquina',3,8,10,120,'Espalda recta. Tirá hacia el ombligo y juntá los omóplatos.'],
+['remopolea','Remo en polea baja',3,10,12,90,'Torso quieto, sin hamacarte. Pausa de 1 s al final.'],
+['curlmanc','Curl con mancuernas',3,10,12,60,'Codos quietos al costado. Bajá completo y lento.'],
+['curlpolea','Curl en polea',3,10,15,60,'Sin mover los hombros. Apretá arriba.']]},
+legs:{n:'Legs',dia:5,sub:'Viernes · Piernas y core',cal:'Bici 5 min, sentadillas sin peso y 2 series livianas de sentadilla.',ex:[
+['sentadilla','Sentadilla',4,6,10,180,'Pies al ancho de hombros, rodillas en línea con las puntas. Bajá hasta donde mantengas la espalda recta.'],
+['prensa','Prensa',3,10,12,120,'Espalda y cadera pegadas al respaldo. No trabes las rodillas arriba.'],
+['femoral','Curl femoral',3,10,12,90,'Cadera apoyada. Bajá en 2-3 segundos.'],
+['gemelos','Gemelos',4,12,15,60,'Estirá abajo, subí al máximo y pausá 1 s.'],
+['plancha','Plancha',3,30,45,60,'Cuerpo en línea, glúteos y abdomen apretados.','s'],
+['piernas','Elevaciones de piernas',3,10,15,60,'Zona lumbar controlada. Sin impulso; flexioná rodillas si cuesta.']]}};
+const KEY='migym-v1',$=i=>document.getElementById(i);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const corta=s=>s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(2,4);
+let D={};try{D=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const guardar=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){alert('No se pudo guardar')}};
+const wd=new Date().getDay();
+let dia=wd===2||wd===3?'pull':wd===4||wd===5?'legs':'push', vista='hoy', fecha=iso(new Date()), sel='banca';
+const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)&&x>=0?x:null};
+const hechas=(f,id)=>(D[f]?.[id]||[]).filter(s=>s&&num(s.r)!==null);
+const sesiones=id=>Object.keys(D).sort().filter(f=>hechas(f,id).length);
+const texto=(s,u)=>s.map(x=>(num(x.kg)!==null?x.kg+' kg × ':'')+x.r+(u?' s':'')).join(' · ');
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+
+function render(){
+  const t=$('tabs');t.textContent='';
+  for(const k in R){const b=el('button',null,R[k].n);b.setAttribute('aria-pressed',k===dia);b.onclick=()=>{dia=k;sel=R[k].ex[0][0];render()};t.append(b)}
+  document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===vista));
+  const v=$('vista');v.textContent='';
+  vista==='hoy'?entrenar(v):progreso(v);
+}
+function entrenar(v){
+  const r=R[dia], cab=el('div','card');
+  cab.append(el('h2',null,r.sub),el('p','mut','Entrada en calor: '+r.cal));
+  const f=el('input');f.type='date';f.value=fecha;f.onchange=()=>{fecha=f.value||iso(new Date());render()};cab.append(f);v.append(cab);
+  const primera=Object.keys(D).sort()[0]||fecha;
+  const nuevo=(new Date(fecha)-new Date(primera))/864e5<14;
+  r.ex.forEach(([id,nombre,series,min,max,desc,cue,u],i)=>{
+    const c=el('div','card'), prev=sesiones(id).filter(x=>x<fecha).pop(), ant=prev?hechas(prev,id):[];
+    c.append(el('h2',null,(i+1)+'. '+nombre),el('div','mut',series+' × '+min+'-'+max+(u?' s':' reps')+' · descanso '+desc+' s'),el('p','mut',cue));
+    if(prev){
+      c.append(el('div','mut','Última vez ('+corta(prev)+'): '+texto(ant,u)));
+      if(ant.length>=(D[prev][id].length||1)&&ant.every(s=>num(s.r)>=max)) c.append(el('div','tip','Llegaste al máximo en todas: hoy subí un poco '+(u?'el tiempo.':'el peso.')));
+    }
+    const h=el('div','set mut');h.append(el('span'),el('span',null,'kg'),el('span',null,u?'segundos':'reps'));c.append(h);
+    const cont=el('div');c.append(cont);
+    let n=Math.max(D[fecha]?.[id]?.length||0,nuevo?2:series);
+    const fila=j=>{
+      const row=el('div','set');row.append(el('span','mut',j+1));
+      const cur=D[fecha]?.[id]?.[j]||{}, p=ant[j]||ant[ant.length-1]||{};
+      const ins=['kg','r'].map(k=>{const x=el('input');x.inputMode=k==='kg'?'decimal':'numeric';x.value=cur[k]??'';x.placeholder=p[k]??'–';x.setAttribute('aria-label',nombre+' serie '+(j+1)+' '+k);row.append(x);return x});
+      ins.forEach(x=>x.oninput=()=>{
+        if(x===ins[1]&&x.value&&!ins[0].value&&p.kg) ins[0].value=p.kg;
+        const a=((D[fecha]??={})[id]??=[]);for(let q=0;q<j;q++)a[q]??={kg:'',r:''};
+        a[j]={kg:ins[0].value.replace(',','.'),r:ins[1].value};
+        if(a.every(s=>!s.kg&&!s.r)) delete D[fecha][id];
+        if(!Object.keys(D[fecha]).length) delete D[fecha];
+        guardar();
+      });
+      cont.append(row);
+    };
+    for(let j=0;j<n;j++)fila(j);
+    const pie=el('div','row');pie.style.marginTop='10px';
+    const mas=el('button',null,'+ serie');mas.onclick=()=>fila(n++);
+    const d=el('button',null,'⏱ Descanso');d.onclick=()=>descanso(desc);
+    pie.append(mas,d);c.append(pie);v.append(c);
+  });
+  v.append(el('p','mut','Dejá 2 repeticiones en reserva. Cuando llegues al máximo en todas las series, subí un poco el peso. Las primeras 2 semanas hacé 2 series por ejercicio. Si algo duele, frená.'));
+}
+function progreso(v){
+  const ex=R[dia].ex; if(!ex.some(e=>e[0]===sel)) sel=ex[0][0];
+  const c=el('div','card'), s=el('select');s.style.width='100%';
+  ex.forEach(e=>{const o=el('option',null,e[1]);o.value=e[0];s.append(o)});s.value=sel;s.onchange=()=>{sel=s.value;render()};c.append(s);
+  const u=ex.find(e=>e[0]===sel)[7], ses=sesiones(sel);
+  if(!ses.length) c.append(el('p','mut','Todavía no anotaste este ejercicio.'));
+  else{
+    const conKg=ses.some(f=>hechas(f,sel).some(x=>num(x.kg)));
+    const val=f=>Math.max(...hechas(f,sel).map(x=>conKg?(num(x.kg)||0):num(x.r)));
+    const unidad=conKg?'kg':u?'s':'reps';
+    const ys=ses.map(val), lo=Math.min(...ys), hi=Math.max(...ys), a=lo===hi?lo-1:lo, b=lo===hi?hi+1:hi;
+    const X=i=>ses.length===1?185:40+i/(ses.length-1)*285, Y=y=>15+(b-y)/(b-a)*145;
+    c.append(el('p',null,(conKg?'Peso máximo':u?'Tiempo máximo':'Reps máximas')+': '+ys[ys.length-1]+' '+unidad+' (empezaste en '+ys[0]+')'));
+    const g=el('div');
+    g.innerHTML='<svg viewBox="0 0 340 190">'+[a,(a+b)/2,b].map(y=>`<line x1="40" x2="325" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="34" y="${Y(y)+4}" text-anchor="end">${+y.toFixed(1)}</text>`).join('')+
+      `<polyline fill="none" stroke="var(--acc)" stroke-width="2" points="${ys.map((y,i)=>X(i)+','+Y(y)).join(' ')}"/>`+ys.map((y,i)=>`<circle cx="${X(i)}" cy="${Y(y)}" r="4" fill="var(--acc)"/>`).join('')+
+      `<text x="40" y="182">${corta(ses[0])}</text><text x="325" y="182" text-anchor="end">${corta(ses[ses.length-1])}</text></svg>`;
+    c.append(g);
+    [...ses].reverse().forEach(f=>{const p=el('p');p.append(el('b',null,corta(f)+'  '),el('span','mut',texto(hechas(f,sel),u)));c.append(p)});
+  }
+  v.append(c);
+  const k=el('div','card'), ta=el('textarea'), m=el('p','mut','Tus datos están solo en este celular. Copiá la copia de seguridad y pegala en Notas de vez en cuando.');
+  ta.rows=3;ta.placeholder='Para restaurar, pegá acá tu copia';
+  const cp=el('button',null,'Copiar copia'), rs=el('button',null,'Restaurar');
+  cp.onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(D));m.textContent='Copiada ✓'}catch(e){ta.value=JSON.stringify(D);m.textContent='Copiá el texto del cuadro.'}};
+  rs.onclick=()=>{try{const x=JSON.parse(ta.value);if(!Object.keys(x).every(f=>/^\d{4}-\d\d-\d\d$/.test(f)))throw 0;D={...D,...x};guardar();render()}catch(e){m.textContent='Ese texto no es una copia válida.'}};
+  const row=el('div','row');row.append(cp,rs);k.append(el('h2',null,'Copia de seguridad'),m,row,ta);v.append(k);
+}
+let fin=0,tic=null;
+function descanso(s){fin=Date.now()+s*1000;clearInterval(tic);const b=$('timer');b.hidden=false;
+  const f=()=>{const q=Math.ceil((fin-Date.now())/1000);if(q<=0){b.textContent='¡Dale, próxima serie!';clearInterval(tic)}else b.textContent='Descanso '+Math.floor(q/60)+':'+String(q%60).padStart(2,'0')+' · tocá para cerrar'};
+  f();tic=setInterval(f,250)}
+$('timer').onclick=()=>{clearInterval(tic);$('timer').hidden=true};
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{vista=b.dataset.v;render()});
+render();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
